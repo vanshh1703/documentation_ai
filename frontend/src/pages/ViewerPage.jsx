@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
-import { ChevronLeft, Download, ExternalLink, FileJson, Layout, ListOrdered } from 'lucide-react';
+import { ChevronLeft, ListOrdered, Save } from 'lucide-react';
 import ManualViewer from '../components/ManualViewer';
 
 const ViewerPage = () => {
@@ -9,7 +9,7 @@ const ViewerPage = () => {
   const [manual, setManual] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [viewMode, setViewMode] = useState('steps'); // 'steps' or 'html'
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const fetchManual = async () => {
@@ -26,6 +26,31 @@ const ViewerPage = () => {
 
     fetchManual();
   }, [id]);
+
+  const handleUpdateManual = (updatedSteps) => {
+    setManual(prev => ({ ...prev, steps: updatedSteps }));
+  };
+
+  const handleTitleChange = (newTitle) => {
+    setManual(prev => ({ ...prev, title: newTitle }));
+  };
+
+  const saveChanges = async () => {
+    setSaving(true);
+    try {
+      await axios.put(`http://localhost:5000/manual/${id}`, manual);
+      alert('Changes saved successfully!');
+    } catch (err) {
+      console.error(err);
+      alert('Failed to save changes.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const exportToPdf = () => {
+    window.print();
+  };
 
   if (loading) {
     return (
@@ -54,31 +79,38 @@ const ViewerPage = () => {
     <div className="max-w-7xl mx-auto px-4 py-8">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-12">
         <div>
-          <Link to="/" className="text-sm font-bold text-slate-400 hover:text-slate-900 flex items-center gap-1 mb-2 uppercase tracking-widest">
+          <Link to="/" className="text-sm font-bold text-slate-400 hover:text-slate-900 flex items-center gap-1 mb-2 uppercase tracking-widest no-print">
             <ChevronLeft size={16} />
             New Upload
           </Link>
-          <h2 className="text-3xl font-black text-slate-900 tracking-tight">{manual.title}</h2>
+          <h2 
+            contentEditable
+            suppressContentEditableWarning
+            onBlur={(e) => handleTitleChange(e.target.innerText)}
+            className="text-3xl font-black text-slate-900 tracking-tight focus:outline-none focus:ring-2 focus:ring-brand-400 rounded-lg px-2 -ml-2"
+          >
+            {manual.title}
+          </h2>
           <p className="text-slate-400 text-[10px] font-black uppercase tracking-widest mt-1">Ref ID: {id}</p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 no-print">
+          <button 
+            onClick={saveChanges}
+            disabled={saving}
+            className={`px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all flex items-center gap-2 ${
+              saving ? 'bg-slate-100 text-slate-400' : 'bg-brand-600 text-white hover:bg-brand-700 shadow-lg shadow-brand-200'
+            }`}
+          >
+            {saving ? 'Saving...' : <><Save size={16} /> Save Changes</>}
+          </button>
+
           <div className="bg-slate-200/50 p-1.5 rounded-2xl flex border border-slate-100">
             <button 
-              onClick={() => setViewMode('steps')}
-              className={`px-6 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
-                viewMode === 'steps' ? 'bg-white shadow-xl shadow-slate-200 text-slate-900' : 'text-slate-400 hover:text-slate-700'
-              }`}
+              onClick={exportToPdf}
+              className="px-8 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all text-slate-600 hover:bg-white hover:text-slate-900"
             >
-              Workflow
-            </button>
-            <button 
-              onClick={() => setViewMode('html')}
-              className={`px-6 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
-                viewMode === 'html' ? 'bg-white shadow-xl shadow-slate-200 text-slate-900' : 'text-slate-400 hover:text-slate-700'
-              }`}
-            >
-              Export HTML
+              Export PDF
             </button>
           </div>
         </div>
@@ -86,7 +118,7 @@ const ViewerPage = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-12 items-start">
         {/* 🚀 STICKY & SCROLLABLE TABLE OF CONTENTS */}
-        <div className="lg:col-span-1 sticky top-8 max-h-[calc(100vh-64px)] overflow-hidden flex flex-col bg-white rounded-3xl border border-slate-100 p-8 shadow-sm">
+        <div className="lg:col-span-1 sticky top-8 max-h-[calc(100vh-64px)] overflow-hidden flex flex-col bg-white rounded-3xl border border-slate-100 p-8 shadow-sm no-print">
           <div className="flex items-center gap-2 mb-6 text-slate-400">
             <ListOrdered size={16} />
             <h3 className="text-[10px] font-black uppercase tracking-[0.2em]">Table of Contents</h3>
@@ -112,36 +144,8 @@ const ViewerPage = () => {
         </div>
 
         {/* Content Area */}
-        <div className="lg:col-span-3">
-          {viewMode === 'steps' ? (
-            <ManualViewer steps={manual.steps} />
-          ) : (
-            <div className="bg-white rounded-[40px] p-12 border border-slate-100 shadow-sm">
-              <div className="flex justify-between items-center mb-8 pb-8 border-b border-slate-50">
-                <h3 className="text-xl font-black text-slate-900 uppercase tracking-tight">Manual HTML Export</h3>
-                <button 
-                  onClick={() => {
-                    const blob = new Blob([manual.html], { type: 'text/html' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = 'manual_workflow.html';
-                    a.click();
-                  }}
-                  className="px-6 py-3 bg-slate-900 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-slate-800 transition-all flex items-center gap-2"
-                >
-                  <Download size={16} /> Download File
-                </button>
-              </div>
-              
-              <div className="mt-8">
-                 <div 
-                    className="prose prose-slate max-w-none manual-render bg-slate-50/50 p-12 rounded-[32px] border border-slate-50"
-                    dangerouslySetInnerHTML={{ __html: manual.html }}
-                 />
-              </div>
-            </div>
-          )}
+        <div className="lg:col-span-3" id="manual-content">
+          <ManualViewer steps={manual.steps} onUpdate={handleUpdateManual} />
         </div>
       </div>
     </div>

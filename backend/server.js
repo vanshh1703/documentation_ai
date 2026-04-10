@@ -71,7 +71,7 @@ app.post('/upload', upload.single('pdf'), async (req, res) => {
 
     const manualData = response.data;
     const manualId = manualData.job_id;
-    
+
     // Persist manual data
     manuals[manualId] = manualData;
     saveManuals();
